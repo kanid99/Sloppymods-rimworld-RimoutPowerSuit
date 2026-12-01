@@ -1,0 +1,148 @@
+<!doctype html><html><body style="margin:0;background:#5c565e">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const P = new URLSearchParams(location.search);
+const W = +P.get('w') || 900, H = +P.get('h') || 1100;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const tint = new THREE.Color(P.get('tint') || '#6f7444');
+const M = {
+  plate: new THREE.MeshStandardMaterial({ color: tint, roughness: 0.62, metalness: 0.35 }),
+  dark: new THREE.MeshStandardMaterial({ color: '#2a2b2f', roughness: 0.55, metalness: 0.6 }),
+  steel: new THREE.MeshStandardMaterial({ color: '#8a8d93', roughness: 0.35, metalness: 0.85 }),
+  rust: new THREE.MeshStandardMaterial({ color: '#7a4a2c', roughness: 0.9, metalness: 0.2 }),
+  rubber: new THREE.MeshStandardMaterial({ color: '#2e2e30', roughness: 0.9, metalness: 0.05 }),
+  glass: new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.1, metalness: 0.9, emissive: '#000' }),
+  star: new THREE.MeshStandardMaterial({ color: '#e8e2d0', roughness: 0.7 }),
+  amber: new THREE.MeshStandardMaterial({ color: '#ffb040', emissive: '#ff9020', emissiveIntensity: 1.5 }),
+  gauge: new THREE.MeshStandardMaterial({ color: '#ece6d4', roughness: 0.6 }),
+  hazard: null,
+};
+{ const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d');
+  g.fillStyle = '#e0ae3a'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#1e1c1a';
+  for (let x = -32; x < 160; x += 24) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 12, 32); g.lineTo(x + 44, 0); g.lineTo(x + 32, 0); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  M.hazard = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, metalness: 0.2 }); }
+const suit = new THREE.Group(); scene.add(suit);
+function add(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = suit) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
+const RB = (w, h, d, r = 0.06) => new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
+const CY = (r1, r2, h, s = 32) => new THREE.CylinderGeometry(r1, r2, h, s);
+const SP = (r) => new THREE.SphereGeometry(r, 32, 20);
+const rivet = new THREE.SphereGeometry(0.012, 12, 8);
+function rivets(x0, y0, z0, x1, y1, z1, n, parent = suit) {
+  for (let i = 0; i < n; i++) { const t = n == 1 ? 0.5 : i / (n - 1);
+    add(rivet, M.steel, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t, 0, 0, 0, parent); } }
+function tube(points, r, mat, ribs = 0) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  add(new THREE.TubeGeometry(curve, 48, r, 12), mat, 0, 0, 0);
+  for (let i = 1; i < ribs; i++) { const p = curve.getPoint(i / ribs), t = curve.getTangent(i / ribs);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.12, r * 0.28, 8, 16), mat);
+    ring.position.copy(p); ring.lookAt(p.clone().add(t)); ring.castShadow = true; suit.add(ring); } }
+
+for (const s of [-1, 1]) {
+  // ---- leg
+  add(RB(0.3, 0.16, 0.5, 0.05), M.dark, s * 0.3, 0.08, 0.05);                       // boot sole
+  add(RB(0.32, 0.2, 0.46, 0.08), M.plate, s * 0.3, 0.2, 0.06);                      // boot cap
+  add(RB(0.3, 0.42, 0.32, 0.1), M.plate, s * 0.3, 0.5, 0.0);                        // greave
+  add(RB(0.22, 0.05, 0.02, 0.01), M.hazard, s * 0.3, 0.42, 0.165);
+  add(RB(0.34, 0.26, 0.24, 0.1), M.plate, s * 0.3, 0.78, 0.06, -0.15);              // knee guard
+  for (const dx of [-0.08, 0.08]) for (const dy of [-0.06, 0.06]) add(rivet, M.steel, s * 0.3 + dx, 0.78 + dy, 0.19);
+  add(CY(0.07, 0.07, 0.06), M.dark, s * 0.48, 0.78, 0.0, 0, 0, Math.PI / 2);         // knee side joint
+  add(RB(0.36, 0.42, 0.36, 0.12), M.plate, s * 0.31, 1.1, 0.0);                     // thigh
+  add(RB(0.2, 0.12, 0.02, 0.01), M.rust, s * 0.27, 1.15, 0.185, 0, 0, s * 0.3);     // patch plate
+  // ---- arm
+  add(SP(0.13), M.dark, s * 0.78, 1.98, 0);                                          // shoulder joint
+  add(CY(0.12, 0.12, 0.34), M.plate, s * 0.8, 1.72, 0);                             // upper arm
+  add(SP(0.1), M.dark, s * 0.8, 1.52, 0);                                            // elbow
+  add(RB(0.3, 0.42, 0.3, 0.09), M.plate, s * 0.82, 1.27, 0.02);                     // forearm cuff
+  add(RB(0.32, 0.05, 0.32, 0.02), M.rust, s * 0.82, 1.08, 0.02);                    // cuff lip
+  rivets(s * 0.69, 1.4, 0.175, s * 0.95, 1.4, 0.175, 4);
+  add(RB(0.06, 0.12, 0.02, 0.01), M.hazard, s * 0.82, 1.32, 0.175);
+  add(RB(0.2, 0.16, 0.22, 0.05), M.dark, s * 0.82, 0.96, 0.03);                     // gauntlet
+  for (let k = 0; k < 4; k++) add(RB(0.04, 0.14, 0.06, 0.015), M.dark, s * (0.75 + k * 0.047), 0.84, 0.08, 0.25);
+  add(RB(0.05, 0.1, 0.06, 0.015), M.dark, s * 0.71, 0.92, 0.11, 0, 0, s * 0.5);    // thumb
+  // ---- pauldron (rounded, boxy, overhanging), disc at the joint
+  const pg = new THREE.Group(); pg.position.set(s * 0.74, 2.12, 0); pg.rotation.z = -s * 0.32; suit.add(pg);
+  add(RB(0.5, 0.2, 0.56, 0.09), M.plate, 0, 0, 0, 0, 0, 0, pg);
+  add(RB(0.48, 0.12, 0.54, 0.05), M.plate, s * 0.05, -0.14, 0, 0, 0, 0, pg);
+  add(RB(0.5, 0.03, 0.57, 0.01), M.rust, s * 0.05, -0.21, 0, 0, 0, 0, pg);
+  rivets(-0.2, 0.08, 0.285, 0.2, 0.08, 0.285, 5, pg);
+  for (let k = 0; k < 4; k++) add(RB(0.03, 0.09, 0.02, 0.008), M.dark, s * (0.08 + k * 0.045), 0.02, 0.285, 0, 0, 0, pg);  // vent
+  add(CY(0.11, 0.11, 0.06), M.plate, s * 0.56, 1.96, 0.02, 0, 0, Math.PI / 2);       // shoulder disc
+  add(CY(0.06, 0.06, 0.07), M.dark, s * 0.56, 1.96, 0.02, 0, 0, Math.PI / 2);
+}
+// ---- waist, belt, groin
+add(CY(0.3, 0.3, 0.42), M.dark, 0, 1.42, 0);
+for (let k = 0; k < 3; k++) add(RB(0.74 - k * 0.05, 0.1, 0.62 - k * 0.03, 0.045), M.plate, 0, 1.58 - k * 0.1, 0.02);
+add(RB(0.86, 0.1, 0.56, 0.04), M.rubber, 0, 1.27, 0.0);                           // belt
+add(RB(0.16, 0.13, 0.06, 0.02), M.steel, 0, 1.27, 0.29);                          // buckle box
+for (const s of [-1, 1]) add(RB(0.13, 0.13, 0.08, 0.02), M.plate, s * 0.26, 1.24, 0.27);  // pouches
+add(RB(0.24, 0.26, 0.1, 0.06), M.plate, 0, 1.08, 0.18, 0.15);                      // groin plate
+// ---- chest: big rounded torso, star, gauge, lamps, collar ring
+add(RB(1.12, 0.6, 0.74, 0.2), M.plate, 0, 1.95, 0.0);
+add(RB(1.0, 0.1, 0.7, 0.04), M.plate, 0, 1.66, 0.02);
+{ const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.055 : 0.13;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? sh.lineTo(x, y) : sh.moveTo(x, y); }
+  add(new THREE.ShapeGeometry(sh), M.star, 0, 1.9, 0.372); }
+add(CY(0.05, 0.05, 0.03), M.steel, -0.26, 2.08, 0.37, Math.PI / 2);
+add(CY(0.038, 0.038, 0.035), M.gauge, -0.26, 2.08, 0.375, Math.PI / 2);
+for (const x of [-0.42, -0.14, 0.14, 0.42]) add(RB(0.08, 0.03, 0.03, 0.01), M.amber, x, 1.78, 0.37);
+rivets(-0.48, 2.2, 0.36, 0.48, 2.2, 0.36, 9);
+add(new THREE.TorusGeometry(0.3, 0.07, 16, 40), M.plate, 0, 2.27, 0.02, Math.PI / 2);   // collar ring
+// ---- helmet: dome, crest, brow, visor slit, respirator, hoses
+const hy = 2.5;
+add(SP(0.25), M.plate, 0, hy + 0.08, -0.02).scale.set(1, 1.05, 1.08);
+add(RB(0.06, 0.08, 0.5, 0.03), M.plate, 0, hy + 0.31, -0.02);                            // crest
+rivets(0, hy + 0.355, 0.16, 0, hy + 0.355, -0.18, 5);
+add(RB(0.52, 0.06, 0.14, 0.03), M.plate, 0, hy + 0.12, 0.2);                           // brow
+add(RB(0.42, 0.075, 0.08, 0.025), M.glass, 0, hy + 0.04, 0.215);                       // visor slit
+add(RB(0.3, 0.2, 0.2, 0.08), M.plate, 0, hy - 0.16, 0.22);                           // mask
+add(CY(0.075, 0.075, 0.08), M.steel, 0, hy - 0.18, 0.34, Math.PI / 2);              // filter
+for (let k = 0; k < 4; k++) add(RB(0.1, 0.012, 0.01, 0.004), M.dark, 0, hy - 0.22 + k * 0.025, 0.385);
+for (const s of [-1, 1]) {
+  add(CY(0.06, 0.06, 0.07), M.steel, s * 0.17, hy - 0.16, 0.26, Math.PI / 2, 0, 0); // side canisters
+  tube([[s * 0.17, hy - 0.18, 0.3], [s * 0.3, hy - 0.28, 0.25], [s * 0.36, hy - 0.4, 0.05], [s * 0.3, hy - 0.3, -0.2]], 0.035, M.rubber, 9);
+}
+// ---- back: pack, valve wheel, exhaust, seat plate
+add(RB(0.7, 0.62, 0.3, 0.1), M.plate, 0, 1.96, -0.48);
+add(RB(0.6, 0.2, 0.12, 0.04), M.dark, 0, 2.14, -0.65);
+for (let k = 0; k < 3; k++) add(RB(0.5, 0.025, 0.02, 0.01), M.steel, 0, 2.08 + k * 0.05, -0.715);
+add(new THREE.TorusGeometry(0.11, 0.018, 10, 32), M.steel, 0, 1.86, -0.64);
+for (let k = 0; k < 3; k++) add(RB(0.21, 0.02, 0.02, 0.008), M.steel, 0, 1.86, -0.64, 0, 0, k * Math.PI / 3);
+add(CY(0.025, 0.025, 0.04), M.steel, 0, 1.86, -0.64, Math.PI / 2);
+rivets(-0.3, 1.7, -0.635, 0.3, 1.7, -0.635, 6);
+tube([[0.24, 2.0, -0.5], [0.26, 2.4, -0.52], [0.3, 2.6, -0.5], [0.34, 2.66, -0.42]], 0.05, M.rust);  // exhaust
+add(RB(0.5, 0.26, 0.08, 0.06), M.steel, 0, 1.12, -0.25, -0.15);                      // seat plate
+for (const s of [-1, 1]) tube([[s * 0.25, 2.25, -0.4], [s * 0.4, 2.3, -0.15], [s * 0.36, 2.2, 0.05]], 0.03, M.rubber, 7);
+
+// ---- inverted-hull outline (RimWorld-ish line)
+if (P.get('outline') !== '0') {
+  const ol = new THREE.MeshBasicMaterial({ color: '#1c1918', side: THREE.BackSide });
+  const list = []; suit.traverse(o => { if (o.isMesh && o.material !== M.star && o.geometry !== rivet && !(o.geometry.type === 'TorusGeometry' && o.geometry.parameters.radius < 0.06)) list.push(o); });
+  for (const o of list) { const h = new THREE.Mesh(o.geometry, ol); h.scale.setScalar(1.0); h.onBeforeRender = () => {};
+    o.add(h); h.scale.set(1 + 0.025 / Math.max(0.05, o.geometry.boundingSphere ? 0 : 0), 1, 1);
+    o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere.radius; const f = 1 + 0.009 / Math.max(r, 0.05); h.scale.setScalar(f); }
+}
+// ---- lights and camera
+scene.add(new THREE.HemisphereLight('#dfe6ff', '#3a3028', 0.9));
+const key = new THREE.DirectionalLight('#fff3e0', 2.6); key.position.set(-3, 5, 4); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3.5, bottom: -1 }); scene.add(key);
+const rim = new THREE.DirectionalLight('#9fc0ff', 1.0); rim.position.set(3, 2, -4); scene.add(rim);
+const view = P.get('view') || 'south';
+const ortho = P.get('persp') !== '1';
+const cam = ortho ? new THREE.OrthographicCamera(-1.35 * W / H * 1.0, 1.35 * W / H, 1.6, -1.6, 0.1, 50) : new THREE.PerspectiveCamera(28, W / H, 0.1, 50);
+const target = new THREE.Vector3(0, 1.42, 0);
+const D = 8, el = ortho ? 0.16 : 0.12;
+const ang = { south: 0, north: Math.PI, east: -Math.PI / 2, hero: 0.65 }[view];
+cam.position.set(Math.sin(ang) * D, 1.42 + D * Math.sin(el), Math.cos(ang) * D); cam.lookAt(target);
+if (view === 'east') { /* facing right: the suit's front (+z) points to screen right */ }
+renderer.render(scene, cam);
+window.DONE = true;
+</script></body></html>

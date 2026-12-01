@@ -248,3 +248,13 @@ legs show. Three suits: classic (owner's first pill sheet), mining and futuristi
 images, not committed). Colour rules: plates to tintable grey (mining's hazard stripes come back yellow/black under
 a yellow tint), kept accents per suit (classic: the star; mining: headlamps; futuristic: red visor, orange/cyan
 lights). Gaps between pieces (arms, legs, sides; the east view) are still to be filled.
+
+## 3D render (test)
+
+`render3d/suit.html` builds the classic suit in three.js from primitives (rounded boxes, cylinders, tubes): boots,
+greaves, knee guards with side joints, thighs, waist bands, belt with buckle and pouches, groin and seat plates, a
+rounded chest with star, gauge and lamps, a collar ring, overhanging rounded pauldrons with shoulder discs, arms
+with cuffs and gauntlets, a domed crested helmet with slit visor, mask, filter and ribbed hoses, a back pack with a
+valve wheel and an exhaust. Plates take any tint (`?tint=`), an inverted-hull outline gives the line. Render with
+`npm i three@0.170 playwright-core`, serve the folder (`python3 -m http.server 8765`) and
+`node shot.mjs <out> south east north hero` (headless Chromium, SwiftShader). Orthographic, near-front camera.
